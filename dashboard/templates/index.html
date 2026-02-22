@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 情报站 // NEURAL FEED</title>
+  <meta name="description" content="实时 AI 新闻聚合看板 — HackerNews & RSS">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+  <!-- 扫描线动效背景 -->
+  <div class="scanlines"></div>
+  <div class="noise"></div>
+
+  <!-- 顶部导航栏 -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-bracket">[</span>
+        <span class="logo-text">NEURAL<span class="logo-accent">FEED</span></span>
+        <span class="logo-bracket">]</span>
+        <span class="logo-status">● LIVE</span>
+      </div>
+      <div class="header-meta">
+        {% if use_supabase %}
+        <span class="db-indicator supabase">⬡ SUPABASE</span>
+        {% else %}
+        <span class="db-indicator demo">⬡ DEMO MODE</span>
+        {% endif %}
+        <span class="last-updated">SYNC: {{ last_updated }}</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 控制栏 -->
+  <nav class="control-bar">
+    <div class="control-bar-inner">
+      <!-- 来源过滤 -->
+      <div class="filter-group">
+        <span class="filter-label">SOURCE //</span>
+        <a href="/" class="filter-btn {% if not source_filter and not favorited_only %}active{% endif %}">ALL</a>
+        <a href="/?source=hackernews"
+          class="filter-btn hn {% if source_filter == 'hackernews' %}active{% endif %}">HN</a>
+        <a href="/?source=rss_techcrunch"
+          class="filter-btn tc {% if source_filter == 'rss_techcrunch' %}active{% endif %}">TechCrunch</a>
+        <a href="/?source=rss_venturebeat"
+          class="filter-btn vb {% if source_filter == 'rss_venturebeat' %}active{% endif %}">VentureBeat</a>
+        <a href="/?favorited=true" class="filter-btn fav {% if favorited_only %}active{% endif %}">❤ SAVED</a>
+      </div>
+
+      <!-- 文章计数 + 手动抓取 -->
+      <div class="control-right">
+        <span class="article-count">{{ articles|length }} SIGNALS</span>
+        {% if use_supabase %}
+        <button id="scrapeBtn" class="scrape-btn glow-pill-btn group" onclick="triggerScrape()">
+          <span>⟳ RESYNC</span>
+          <!-- 发光边框动效占位符 -->
+          <span class="glow-border-container">
+            <span class="glow-border-anim"></span>
+          </span>
+        </button>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  <!-- 主内容区 -->
+  <main class="main">
+    {% if articles %}
+    <div class="grid" id="articlesGrid">
+      {% for article in articles %}
+      <article class="card" data-id="{{ article.id }}"
+        data-favorited="{{ 'true' if article.is_favorited else 'false' }}">
+
+        <!-- 来源标签 -->
+        <div class="card-header">
+          <span class="source-tag {{ article.source_type }}">
+            {% if article.source_type == 'hackernews' %}▲ HN
+            {% elif article.source_type == 'rss_techcrunch' %}◈ TechCrunch
+            {% elif article.source_type == 'rss_venturebeat' %}◉ VentureBeat
+            {% else %}⬡ {{ article.source_type }}
+            {% endif %}
+          </span>
+          {% if article.score %}
+          <span class="score">▲ {{ article.score }}</span>
+          {% endif %}
+        </div>
+
+        <!-- 标题 -->
+        <h2 class="card-title">
+          <a href="{{ article.url }}" target="_blank" rel="noopener">{{ article.title }}</a>
+        </h2>
+
+        <!-- 摘要 -->
+        {% if article.summary %}
+        <p class="card-summary">{{ article.summary[:200] }}{% if article.summary|length > 200 %}…{% endif %}</p>
+        {% endif %}
+
+        <!-- 底部元数据 + 操作按钮 -->
+        <div class="card-footer">
+          <div class="card-meta">
+            {% if article.author %}<span class="meta-author">by {{ article.author }}</span>{% endif %}
+            <span class="meta-time" title="{{ article.scraped_at }}">
+              {{ article.published_at[:10] if article.published_at else article.scraped_at[:10] }}
+            </span>
+          </div>
+          <div class="card-actions">
+            <button class="btn-fav {% if article.is_favorited %}active{% endif %}"
+              onclick="toggleFavorite('{{ article.id }}', this)" title="收藏">{% if article.is_favorited %}❤{% else %}♡{%
+              endif %}</button>
+            <button class="btn-del" onclick="deleteArticle('{{ article.id }}', this)" title="删除">⌫</button>
+          </div>
+        </div>
+
+        <!-- 扫描线装饰 -->
+        <div class="card-glow"></div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <!-- 空状态 -->
+    <div class="empty-state">
+      <div class="empty-icon">◈</div>
+      <p class="empty-text">NO SIGNALS DETECTED</p>
+      <p class="empty-sub">运行抓取器以获取最新 AI 情报</p>
+      <code class="empty-cmd">python tools/scheduler.py</code>
+    </div>
+    {% endif %}
+  </main>
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+
+</html>
